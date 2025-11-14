@@ -1,0 +1,127 @@
+Here’s a comprehensive list of common TreeMix errors and their causes, based on your workflow and typical RADseq/Stacks .treemix inputs, along with practical solutions:
+
+⸻
+
+1. ERROR: unknown suffix -- ignored (gunzip)
+	•	Cause: You tried gunzip on a file without .gz extension (plain text).
+	•	Fix: TreeMix requires gzipped input, so either:
+
+gzip populations.treemix
+
+or run TreeMix directly with the uncompressed file after gzipping.
+
+⸻
+
+2. gzip: unexpected end of file
+	•	Cause: The .gz file is truncated or corrupted.
+	•	Fix:
+	•	Re-gzip the original .treemix file.
+	•	Ensure TreeMix ran fully; incomplete runs leave truncated .treeout.gz.
+	•	Check file integrity:
+
+zcat populations.treemix.gz | head
+
+
+
+⸻
+
+3. ERROR: Line 0 has X entries. Header has Y
+	•	Cause: Column mismatch between header and data. Usually:
+	•	Space-separated instead of tab-separated
+	•	Extra/missing columns in some lines
+	•	Fix: Convert spaces to tabs and remove the comment line:
+
+zcat populations.treemix.gz | tail -n +2 | tr -s ' ' '\t' | gzip > populations.treemix.fixed.gz
+
+
+
+⸻
+
+4. TreeMix: command not found
+	•	Cause: Running in the wrong environment.
+	•	Fix: Activate the environment where TreeMix is installed:
+
+conda activate treemix_env
+
+
+
+⸻
+
+5. .llik file empty / .treeout.gz truncated
+	•	Cause: TreeMix did not run successfully. Common reasons:
+	•	Input file format problem (wrong separators, missing file)
+	•	Memory limitation for large datasets
+	•	Previous crash / interrupted process
+	•	Fix:
+	•	Ensure input is gzipped and tab-delimited
+	•	Run a minimal test run with -m 0 (no migration edges)
+	•	Check memory limits or reduce SNP count (-k)
+
+⸻
+
+6. Zero branch lengths (:0)
+	•	Cause:
+	•	Very little drift between populations
+	•	Small number of independent SNPs
+	•	Branch lengths rounded to 0 in Newick output
+	•	Fix / Check:
+	•	Try different -k values (SNPs per block)
+	•	Run with -global for better topology optimization
+	•	Increase number of independent SNPs or filter monomorphic loci
+	•	Examine covariance matrix for drift signals:
+
+gunzip -c treemix_output.cov.gz | head
+
+
+
+⸻
+
+7. Migration edges not recovered
+	•	Cause: Very low admixture fractions (e.g., 1%) may be below detection threshold
+	•	Fix / Check:
+	•	Compare multiple -m runs, check log-likelihood changes
+	•	Plot residuals to see missing migration signals
+	•	Run multiple replicates with different seeds for stability
+	•	Use f3 / D-statistics for sensitive tests
+
+⸻
+
+8. Syntax errors (e.g., -bash: syntax error near unexpected token)
+	•	Cause: Wrong line breaks, unmatched quotes, or extra > in copy-paste
+	•	Fix: Use clean, multiline Bash syntax:
+
+treemix \
+  -i "$OUTDIR/populations.treemix.fixed.gz" \
+  -o "$OUTDIR/treemix_output" \
+  -k 500 \
+  -m 3 \
+  -root yaldeni
+
+
+
+⸻
+
+9. Wrong population labels
+	•	Cause: Mixed or inconsistent labels from Stacks populations output
+	•	Fix:
+	•	Verify your header line matches exactly the columns of data
+	•	Avoid spaces or special characters in population names (use _ if needed)
+
+⸻
+
+✅ General Tips
+	1.	Always check the first few lines of the input file:
+
+zcat populations.treemix.gz | head -n 5
+
+
+	2.	Ensure gzipped, tab-separated, no comment line in data
+	3.	Start with -m 0 to confirm TreeMix can run
+	4.	Use -k and -global options to optimize drift estimation
+	5.	Check residuals and likelihoods to interpret weak signals
+	6.	If migration fractions are small (<5%), consider f-statistics (qp3Pop / D)
+
+⸻
+
+
+
